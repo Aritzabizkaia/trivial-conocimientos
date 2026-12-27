@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trivial Online">
+  <meta name="format-detection" content="telephone=no">
+  <title>Trivial Online · 600 preguntas</title>
+  <link rel="stylesheet" href="./styles.css?v=1">
+  <script src="./vendor/paho-mqtt.min.js" defer></script>
+  <script src="./app.js?v=1" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-logo" aria-hidden="true">🎯</span>
+          <div>
+            <h1>Trivial Online</h1>
+            <p class="subtitle" id="headerSubtitle">600 preguntas · 6 categorías · Sin fotos</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="conn-pill hidden" id="connPill">● Conectando</span>
+          <button type="button" class="btn-nav hidden" id="btnHomeTop">Inicio</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="banner error hidden" id="errorBanner"></div>
+      <div class="banner info hidden" id="infoBanner"></div>
+      <div class="toast hidden" id="toastBox" role="status" aria-live="polite"></div>
+
+      <!-- VISTA: INICIO -->
+      <section id="viewHome" class="view">
+        <div class="card profile-card">
+          <div class="profile-row">
+            <div class="field profile-name-field">
+              <label for="playerNameInput">Tu nombre</label>
+              <input id="playerNameInput" type="text" maxlength="18" placeholder="Ej: Aritza" autocomplete="nickname">
+            </div>
+            <div class="field profile-avatar-field">
+              <label>Avatar</label>
+              <div class="avatar-picker" id="avatarPicker"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-grid" id="homeGrid">
+          <!-- Crear sala -->
+          <article class="card mode-card create-card" id="createCard">
+            <div class="card-head">
+              <h2>👥 Crear sala online</h2>
+              <span class="badge badge-cyan">Hasta 6 jugadores</span>
+            </div>
+            <p class="muted">Crea una sala privada con código y comparte el enlace por WhatsApp.</p>
+
+            <div class="field">
+              <label>Modo de partida</label>
+              <div class="seg-2" id="roomModeGroup">
+                <button type="button" class="seg-btn active" data-mode="simultaneous">⚡ Simultáneo (Kahoot)</button>
+                <button type="button" class="seg-btn" data-mode="turns">🧀 Turnos (Quesitos)</button>
+              </div>
+            </div>
+
+            <div id="simConfigWrap" class="config-grid">
+              <div class="field">
+                <label for="cfgRounds">Preguntas</label>
+                <select id="cfgRounds">
+                  <option value="10">10 preguntas</option>
+                  <option value="15" selected>15 preguntas</option>
+                  <option value="20">20 preguntas</option>
+                  <option value="30">30 preguntas</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgTime">Tiempo por pregunta</label>
+                <select id="cfgTime">
+                  <option value="15">15 segundos</option>
+                  <option value="20" selected>20 segundos</option>
+                  <option value="30">30 segundos</option>
+                  <option value="0">Sin límite</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgCategory">Categoría</label>
+                <select id="cfgCategory">
+                  <option value="all">Todas (600)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfgDifficulty">Dificultad</label>
+                <select id="cfgDifficulty">
+                  <option value="all">Todas</option>
+                  <option value="facil">Fácil</option>
+                  <option value="media">Media</option>
+                  <option value="dificil">Difícil</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" id="btnCreateRoom">Crear sala →</button>
+          </article>
+
+          <!-- Unirse a sala -->
+          <div class="side-stack">
+            <article class="card mode-card join-card" id="joinCard">
+              <div class="card-head">
+                <h2>🔑 Unirse a una sala</h2>
+                <span class="badge badge-emerald">Código 5 letras</span>
+              </div>
+              <p class="muted" id="joinHint">Pega el código que te ha enviado tu amigo o abre su enlace directo.</p>
+              <div class="join-row">
+                <input id="joinCodeInput" type="text" maxlength="5" placeholder="ABCDE" autocomplete="off" autocapitalize="characters">
+                <button type="button" class="btn btn-emerald" id="btnJoinRoom">Unirse →</button>
+              </div>
+            </article>
+
+            <!-- Jugar solo -->
+            <article class="card mode-card solo-card" id="soloCard">
+              <div class="card-head">
+                <h2>🎯 Jugar solo</h2>
+                <span class="badge badge-violet" id="soloStatsBadge">0 aciertos</span>
+              </div>
+              <p class="muted">Entrena en solitario sin conexión a sala; tu récord se guarda en este dispositivo.</p>
+              <div class="solo-actions">
+                <button type="button" class="btn btn-secondary" id="btnSoloQuick">⚡ Rápida (15)</button>
+                <button type="button" class="btn btn-amber" id="btnSoloQuesitos">🧀 Quesitos</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: LOBBY ONLINE -->
+      <section id="viewLobby" class="view hidden">
+        <div class="card lobby-hero">
+          <span class="badge badge-cyan" id="lobbyModeBadge">⚡ Simultáneo</span>
+          <p class="muted small-label">Código de la sala</p>
+          <div class="room-code-big" id="lobbyCode">-----</div>
+          <p class="muted" id="lobbySettingsSummary">15 preguntas · 20 s · Todas</p>
+          <div class="lobby-share-row">
+            <button type="button" class="btn btn-primary" id="btnShareRoom">📤 Compartir enlace</button>
+            <button type="button" class="btn btn-secondary" id="btnCopyCode">📋 Copiar código</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Jugadores en sala (<span id="lobbyPlayerCount">1</span>/6)</h2>
+            <span class="badge badge-emerald" id="lobbyWaitBadge">Esperando amigos</span>
+          </div>
+          <div class="players-grid" id="lobbyPlayersGrid"></div>
+          <div class="lobby-footer">
+            <button type="button" class="btn btn-amber hidden" id="btnHostStart">Empezar partida →</button>
+            <p class="muted center-text hidden" id="guestWaitText">Esperando a que el anfitrión inicie la partida…</p>
+            <button type="button" class="btn-ghost-danger" id="btnLeaveLobby">Salir de la sala</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: RUEDA DE QUESITOS (ONLINE TURNOS / SOLO) -->
+      <section id="viewWheel" class="view hidden">
+        <div class="play-topbar">
+          <button type="button" class="btn-small" id="btnWheelExit">← Salir</button>
+          <span class="play-meta" id="wheelHeaderMeta">🧀 Modo Quesitos</span>
+          <button type="button" class="btn-small accent" id="btnWheelSurprise">🎲 Sorpresa</button>
+        </div>
+
+        <div class="mini-scoreboard hidden" id="wheelScoreboard"></div>
+
+        <div class="card wheel-card">
+          <div class="wheel-wrap">
+            <svg id="quesitosWheel" viewBox="0 0 260 260" class="quesitos-svg" aria-label="Rueda de quesitos"></svg>
+          </div>
+          <div class="wheel-info">
+            <h2 id="wheelTurnTitle">Elige tu siguiente quesito</h2>
+            <p class="muted" id="wheelTurnSub">Acierta 2 preguntas de cada categoría para ganar su quesito.</p>
+            <div class="wheel-cat-grid" id="wheelCatGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA: PREGUNTA (ONLINE Y SOLO) -->
+      <section id="viewQuestion" class="view hidden">
+        <div class="play-topbar">
+          <button type="button" class="btn-small" id="btnQuestionExit">← Salir</button>
+          <div class="play-meta">
+            <span id="qCounter">1 / 15</span>
+            <span class="dot">·</span>
+            <span id="qScoreTag">0 pts</span>
+            <span class="dot hidden" id="qTimerDot">·</span>
+            <span id="qTimerTag" class="timer-tag hidden">20s</span>
+          </div>
+          <span class="turn-pill hidden" id="qTurnPill">Tu turno</span>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-fill" id="qProgressFill"></div>
+        </div>
+
+        <div class="mini-quesitos hidden" id="qMiniQuesitos"></div>
+
+        <article class="card question-card">
+          <div class="q-meta-row">
+            <span class="cat-chip" id="qCatChip">Categoría</span>
+            <span class="topic-chip" id="qTopicChip">Subtema</span>
+            <span class="diff-chip" id="qDiffChip">Media</span>
+          </div>
+          <h2 class="q-text" id="qText">¿...?</h2>
+          <p class="spectator-note hidden" id="qSpectatorNote"></p>
+          <div class="options-list" id="qOptions"></div>
+
+          <div class="wait-box hidden" id="qWaitBox">
+            <span id="qWaitText">Respuesta enviada · esperando a los demás…</span>
+            <button type="button" class="btn-small accent hidden" id="btnHostRevealNow">Revelar ahora</button>
+          </div>
+
+          <div class="explanation-box hidden" id="qRevealBox">
+            <div class="exp-head" id="qRevealTitle">✅ ¡Correcto!</div>
+            <p id="qRevealText"></p>
+            <div class="choices-summary hidden" id="qChoicesSummary"></div>
+            <div class="exp-actions">
+              <button type="button" class="btn btn-primary" id="btnNextStep">Siguiente →</button>
+              <p class="muted center-text hidden" id="waitNextText">Esperando al anfitrión para continuar…</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- VISTA: RESULTADOS / PODIO -->
+      <section id="viewResults" class="view hidden">
+        <article class="card results-card">
+          <span class="badge badge-amber" id="resultsBadge">🏁 Partida terminada</span>
+          <h2 id="resultsTitle">¡Enhorabuena!</h2>
+          <div class="podium-list" id="resultsPodium"></div>
+          <div class="results-actions">
+            <button type="button" class="btn btn-primary hidden" id="btnRematch">🔁 Jugar revancha</button>
+            <button type="button" class="btn btn-secondary" id="btnResultsHome">Volver al inicio</button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
