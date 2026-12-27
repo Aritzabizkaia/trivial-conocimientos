@@ -233,6 +233,62 @@ html, body {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
+.bank-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bank-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.bank-btn:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: var(--text);
+}
+
+.bank-btn.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2);
+}
+
+.bank-btn[data-bank="electrical"].active {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.2);
+}
+
+.bank-btn[data-bank="onenote_science"].active {
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.65);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+
+.bank-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.bank-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 /* Perfil */
 .profile-row {
   display: grid;
@@ -1008,6 +1064,7 @@ input[type="text"]:focus, select:focus {
 }
 
 @media (max-width: 780px) {
+  .bank-selector { grid-template-columns: 1fr; }
   .home-grid { grid-template-columns: 1fr; }
   .profile-row { grid-template-columns: 1fr; }
   .wheel-card { grid-template-columns: 1fr; text-align: center; }
