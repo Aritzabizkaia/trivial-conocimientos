@@ -3,6 +3,13 @@
 
   const PROFILE_KEY = "trivial_online_profile_v1";
   const SOLO_KEY = "trivial_online_solo_v1";
+  const BANK_KEY = "trivial_online_bank_v1";
+  const VALID_BANKS = ["onenote", "onenote_science", "electrical"];
+  const BANK_LABELS = {
+    onenote: "📘 Mis Apuntes (600)",
+    onenote_science: "🔬 Apuntes + Ciencia (1.200)",
+    electrical: "⚡ Trabajo · Eléctrica (360)",
+  };
   const TOPIC_PREFIX = "aritzabizkaia/trivial-v1/";
   const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const AVATARS = ["🦊", "🐻", "🦉", "🚀", "⚡", "🎯", "🧠", "🐙", "🐼", "🦁"];
@@ -17,6 +24,15 @@
     { host: "test.mosquitto.org", port: 8081, path: "/" },
   ];
 
+  let ACTIVE_BANK = (() => {
+    try {
+      const saved = localStorage.getItem(BANK_KEY);
+      if (VALID_BANKS.includes(saved)) return saved;
+    } catch (_e) {}
+    return "onenote";
+  })();
+  const RAW_FILE_CACHE = {};
+  const BANK_CACHE = {};
   let BANK = null;
   let CAT_MAP = {};
   let Q_MAP = {};
@@ -224,28 +240,90 @@
     p.quesitoHits = quesitoHits;
   }
 
-  // ---- Inicialización ----
+  // ---- Inicialización y carga de bancos ----
+  async function fetchJsonCached(path) {
+    if (RAW_FILE_CACHE[path]) return RAW_FILE_CACHE[path];
+    const resp = await fetch(path, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${path}`);
+    const data = await resp.json();
+    RAW_FILE_CACHE[path] = data;
+    return data;
+  }
+
+  function mergeOneNoteScience(base, extra) {
+    const extraCounts = {};
+    (extra.categories || []).forEach((c) => { extraCounts[c.id] = c.count || 0; });
+    return {
+      meta: {
+        ...base.meta,
+        bank: "onenote_science",
+        total: base.questions.length + extra.questions.length,
+      },
+      categories: base.categories.map((c) => ({ ...c, count: (c.count || 0) + (extraCounts[c.id] || 0) })),
+      topics: [...base.topics, ...extra.topics],
+      questions: [...base.questions, ...extra.questions],
+    };
+  }
+
+  async function ensureBankLoaded(bankId = ACTIVE_BANK) {
+    const id = VALID_BANKS.includes(bankId) ? bankId : "onenote";
+    if (!BANK_CACHE[id]) {
+      if (id === "onenote") {
+        BANK_CACHE[id] = await fetchJsonCached("./questions.json");
+      } else if (id === "onenote_science") {
+        const [base, extra] = await Promise.all([
+          fetchJsonCached("./questions.json"),
+          fetchJsonCached("./questions_science_extra.json"),
+        ]);
+        BANK_CACHE[id] = mergeOneNoteScience(base, extra);
+      } else {
+        BANK_CACHE[id] = await fetchJsonCached("./questions_electrical.json");
+      }
+    }
+    ACTIVE_BANK = id;
+    BANK = BANK_CACHE[id];
+    CAT_MAP = {};
+    Q_MAP = {};
+    BANK.categories.forEach((c) => (CAT_MAP[c.id] = c));
+    BANK.questions.forEach((q) => (Q_MAP[q.id] = q));
+    applyBankToUI();
+  }
+
+  function applyBankToUI() {
+    if (!BANK) return;
+    const total = BANK.questions.length;
+    $("headerSubtitle").textContent = `${BANK_LABELS[ACTIVE_BANK]} · ${BANK.categories.length} categorías`;
+    const cfgCat = $("cfgCategory");
+    cfgCat.innerHTML = `<option value="all">Todas (${total})</option>`;
+    BANK.categories.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = `${c.icon} ${c.short} (${c.count})`;
+      cfgCat.appendChild(opt);
+    });
+    const sel = $("bankSelector");
+    if (sel) {
+      sel.querySelectorAll(".bank-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.bank === ACTIVE_BANK);
+      });
+    }
+    renderSoloBadge();
+  }
+
+  async function selectBank(bankId) {
+    if (!VALID_BANKS.includes(bankId)) return;
+    try { localStorage.setItem(BANK_KEY, bankId); } catch (_e) {}
+    try {
+      setBanner("error", "");
+      await ensureBankLoaded(bankId);
+    } catch (err) {
+      setBanner("error", `No se pudo cargar el banco ${bankId}: ${err.message}`);
+    }
+  }
+
   async function loadBank() {
     try {
-      const resp = await fetch("./questions.json", { cache: "no-store" });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      BANK = await resp.json();
-      CAT_MAP = {};
-      Q_MAP = {};
-      BANK.categories.forEach((c) => (CAT_MAP[c.id] = c));
-      BANK.questions.forEach((q) => (Q_MAP[q.id] = q));
-
-      const total = BANK.questions.length;
-      $("headerSubtitle").textContent = `${total} preguntas · ${BANK.categories.length} categorías · Sin fotos`;
-      const cfgCat = $("cfgCategory");
-      cfgCat.innerHTML = `<option value="all">Todas (${total})</option>`;
-      BANK.categories.forEach((c) => {
-        const opt = document.createElement("option");
-        opt.value = c.id;
-        opt.textContent = `${c.icon} ${c.short} (${c.count})`;
-        cfgCat.appendChild(opt);
-      });
-      renderSoloBadge();
+      await ensureBankLoaded(ACTIVE_BANK);
     } catch (err) {
       setBanner("error", `No se pudo cargar questions.json: ${err.message}`);
     }
@@ -470,6 +548,13 @@
       }
       setBanner("error", "");
       setBanner("info", "");
+      const roomBank = data.settings && data.settings.bank;
+      if (roomBank && VALID_BANKS.includes(roomBank) && roomBank !== ACTIVE_BANK) {
+        ensureBankLoaded(roomBank)
+          .then(() => renderOnlineRoom())
+          .catch((err) => setBanner("error", `Error cargando banco de la sala: ${err.message}`));
+        return;
+      }
       renderOnlineRoom();
     } else if (topic.endsWith("/actions") && IS_HOST) {
       handleHostAction(data);
@@ -492,6 +577,7 @@
     MY_LOCAL_CHOICE = null;
 
     const settings = {
+      bank: ACTIVE_BANK,
       totalRounds: Number($("cfgRounds").value) || 15,
       category: $("cfgCategory").value || "all",
       difficulty: $("cfgDifficulty").value || "all",
@@ -921,12 +1007,14 @@
     $("lobbyCode").textContent = ROOM.roomCode;
     $("lobbyModeBadge").textContent =
       ROOM.mode === "turns" ? "🧀 Por turnos · Quesitos" : "⚡ Simultáneo · Kahoot";
+    const bankTag = BANK_LABELS[(ROOM.settings && ROOM.settings.bank) || ACTIVE_BANK] || "Mis Apuntes";
     if (ROOM.mode === "turns") {
-      $("lobbySettingsSummary").textContent = "6 quesitos · 2 aciertos por categoría · Sin tiempo";
+      $("lobbySettingsSummary").textContent = `${bankTag} · 6 quesitos · 2 aciertos por categoría`;
     } else {
-      const catLabel = ROOM.settings.category === "all" ? "Todas" : CAT_MAP[ROOM.settings.category].short;
+      const catObj = CAT_MAP[ROOM.settings.category];
+      const catLabel = ROOM.settings.category === "all" || !catObj ? "Todas" : catObj.short;
       const tLabel = ROOM.settings.timeLimit > 0 ? `${ROOM.settings.timeLimit} s` : "Sin límite";
-      $("lobbySettingsSummary").textContent = `${ROOM.settings.totalRounds} preguntas · ${tLabel} · ${catLabel}`;
+      $("lobbySettingsSummary").textContent = `${bankTag} · ${ROOM.settings.totalRounds} preguntas · ${tLabel} · ${catLabel}`;
     }
 
     $("lobbyPlayerCount").textContent = String(ROOM.players.length);
@@ -1539,6 +1627,13 @@
   function bindEvents() {
     $("playerNameInput").value = PROFILE.name;
     renderAvatarPicker();
+
+    const bankSel = $("bankSelector");
+    if (bankSel) {
+      bankSel.querySelectorAll(".bank-btn").forEach((btn) => {
+        btn.addEventListener("click", () => selectBank(btn.dataset.bank));
+      });
+    }
 
     $("roomModeGroup").querySelectorAll(".seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
