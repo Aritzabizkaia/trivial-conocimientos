@@ -6,9 +6,9 @@
   const BANK_KEY = "trivial_online_bank_v1";
   const VALID_BANKS = ["onenote", "onenote_science", "electrical"];
   const BANK_LABELS = {
-    onenote: "📘 Mis Apuntes (600)",
-    onenote_science: "🔬 Apuntes + Ciencia (1.200)",
-    electrical: "⚡ Trabajo · Eléctrica (360)",
+    onenote: "🌍 Cultura General (600)",
+    onenote_science: "🔬 Cultura + Ciencia (1.200)",
+    electrical: "⚡ Electricidad y Subestaciones (360)",
   };
   const TOPIC_PREFIX = "aritzabizkaia/trivial-v1/";
   const ROOM_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -37,6 +37,7 @@
   let CAT_MAP = {};
   let Q_MAP = {};
   let PROFILE = loadProfile();
+  let SELECTED_CATEGORIES = new Set(["all"]);
   let SOLO_STATS = loadSoloStats();
   let ROOM_MODE_SELECTED = "simultaneous";
 
@@ -289,18 +290,84 @@
     applyBankToUI();
   }
 
+  function getSelectedCategoriesArray() {
+    if (SELECTED_CATEGORIES.has("all") || SELECTED_CATEGORIES.size === 0) return ["all"];
+    return [...SELECTED_CATEGORIES];
+  }
+
+  function formatCategoriesSummary(cats) {
+    if (!cats || (Array.isArray(cats) && (cats.length === 0 || cats.includes("all")))) {
+      return "Todas";
+    }
+    const list = Array.isArray(cats) ? cats : [cats];
+    if (list.length === 1 && list[0] === "all") return "Todas";
+    const names = list.map((id) => (CAT_MAP[id] ? CAT_MAP[id].short : id));
+    return names.join(", ");
+  }
+
+  function toggleCategoryChip(catId) {
+    if (!BANK) return;
+    if (catId === "all") {
+      SELECTED_CATEGORIES = new Set(["all"]);
+    } else {
+      if (SELECTED_CATEGORIES.has("all")) {
+        SELECTED_CATEGORIES = new Set([catId]);
+      } else if (SELECTED_CATEGORIES.has(catId)) {
+        SELECTED_CATEGORIES.delete(catId);
+        if (SELECTED_CATEGORIES.size === 0) SELECTED_CATEGORIES = new Set(["all"]);
+      } else {
+        SELECTED_CATEGORIES.add(catId);
+        if (SELECTED_CATEGORIES.size >= BANK.categories.length) {
+          SELECTED_CATEGORIES = new Set(["all"]);
+        }
+      }
+    }
+    renderCategoryChips();
+  }
+
+  function renderCategoryChips() {
+    const wrap = $("cfgCategoriesChips");
+    const hint = $("cfgCatHint");
+    if (!wrap || !BANK) return;
+    wrap.innerHTML = "";
+
+    const isAll = SELECTED_CATEGORIES.has("all") || SELECTED_CATEGORIES.size === 0;
+    const totalAll = BANK.questions.length;
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "cat-chip-btn" + (isAll ? " active" : "");
+    allBtn.innerHTML = `<span>✨ Todas</span><span class="chip-count">${totalAll}</span>`;
+    allBtn.addEventListener("click", () => toggleCategoryChip("all"));
+    wrap.appendChild(allBtn);
+
+    let selectedTotal = 0;
+    BANK.categories.forEach((c) => {
+      const isActive = !isAll && SELECTED_CATEGORIES.has(c.id);
+      if (isActive) selectedTotal += c.count || 0;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-chip-btn" + (isActive ? " active" : "");
+      if (isActive) {
+        btn.style.borderColor = `${c.color}aa`;
+        btn.style.background = `${c.color}28`;
+      }
+      btn.innerHTML = `<span>${c.icon} ${esc(c.short)}</span><span class="chip-count">${c.count}</span>`;
+      btn.addEventListener("click", () => toggleCategoryChip(c.id));
+      wrap.appendChild(btn);
+    });
+
+    if (hint) {
+      hint.textContent = isAll
+        ? `(Todas · ${totalAll})`
+        : `(${formatCategoriesSummary(getSelectedCategoriesArray())} · ${selectedTotal})`;
+    }
+  }
+
   function applyBankToUI() {
     if (!BANK) return;
-    const total = BANK.questions.length;
     $("headerSubtitle").textContent = `${BANK_LABELS[ACTIVE_BANK]} · ${BANK.categories.length} categorías`;
-    const cfgCat = $("cfgCategory");
-    cfgCat.innerHTML = `<option value="all">Todas (${total})</option>`;
-    BANK.categories.forEach((c) => {
-      const opt = document.createElement("option");
-      opt.value = c.id;
-      opt.textContent = `${c.icon} ${c.short} (${c.count})`;
-      cfgCat.appendChild(opt);
-    });
+    renderCategoryChips();
     const sel = $("bankSelector");
     if (sel) {
       sel.querySelectorAll(".bank-btn").forEach((btn) => {
@@ -313,6 +380,7 @@
   async function selectBank(bankId) {
     if (!VALID_BANKS.includes(bankId)) return;
     try { localStorage.setItem(BANK_KEY, bankId); } catch (_e) {}
+    SELECTED_CATEGORIES = new Set(["all"]);
     try {
       setBanner("error", "");
       await ensureBankLoaded(bankId);
@@ -576,10 +644,12 @@
     HOST_ROUND_CHOICES = {};
     MY_LOCAL_CHOICE = null;
 
+    const selCats = getSelectedCategoriesArray();
     const settings = {
       bank: ACTIVE_BANK,
       totalRounds: Number($("cfgRounds").value) || 15,
-      category: $("cfgCategory").value || "all",
+      categories: selCats,
+      category: selCats.length === 1 ? selCats[0] : "all",
       difficulty: $("cfgDifficulty").value || "all",
       timeLimit: Number($("cfgTime").value) || 0,
     };
@@ -751,9 +821,11 @@
     }
   }
 
-  function pickQuestionForPool(filterCat = "all", filterDiff = "all") {
+  function pickQuestionForPool(filterCats = "all", filterDiff = "all") {
+    const catList = Array.isArray(filterCats) ? filterCats : [filterCats || "all"];
+    const filterAll = catList.length === 0 || catList.includes("all");
     let pool = BANK.questions.filter((q) => {
-      if (filterCat !== "all" && q.category !== filterCat) return false;
+      if (!filterAll && !catList.includes(q.category)) return false;
       if (filterDiff !== "all" && q.difficulty !== filterDiff) return false;
       return true;
     });
@@ -790,7 +862,10 @@
       clearTimeout(HOST_TIMER);
       HOST_TIMER = null;
     }
-    const q = pickQuestionForPool(ROOM.settings.category, ROOM.settings.difficulty);
+    const activeCats = ROOM.settings.categories && ROOM.settings.categories.length
+      ? ROOM.settings.categories
+      : ROOM.settings.category || "all";
+    const q = pickQuestionForPool(activeCats, ROOM.settings.difficulty);
     const now = Date.now();
     const limit = Number(ROOM.settings.timeLimit) || 0;
     ROOM.roundIdx += 1;
@@ -1007,12 +1082,14 @@
     $("lobbyCode").textContent = ROOM.roomCode;
     $("lobbyModeBadge").textContent =
       ROOM.mode === "turns" ? "🧀 Por turnos · Quesitos" : "⚡ Simultáneo · Kahoot";
-    const bankTag = BANK_LABELS[(ROOM.settings && ROOM.settings.bank) || ACTIVE_BANK] || "Mis Apuntes";
+    const bankTag = BANK_LABELS[(ROOM.settings && ROOM.settings.bank) || ACTIVE_BANK] || "Cultura General";
     if (ROOM.mode === "turns") {
       $("lobbySettingsSummary").textContent = `${bankTag} · 6 quesitos · 2 aciertos por categoría`;
     } else {
-      const catObj = CAT_MAP[ROOM.settings.category];
-      const catLabel = ROOM.settings.category === "all" || !catObj ? "Todas" : catObj.short;
+      const catFilter = (ROOM.settings.categories && ROOM.settings.categories.length)
+        ? ROOM.settings.categories
+        : ROOM.settings.category;
+      const catLabel = formatCategoriesSummary(catFilter);
       const tLabel = ROOM.settings.timeLimit > 0 ? `${ROOM.settings.timeLimit} s` : "Sin límite";
       $("lobbySettingsSummary").textContent = `${bankTag} · ${ROOM.settings.totalRounds} preguntas · ${tLabel} · ${catLabel}`;
     }
@@ -1376,11 +1453,20 @@
     cleanupNetwork();
     ROOM = null;
     ROOM_CODE = "";
-    const unseen = shuffle(BANK.questions.filter((q) => !SOLO_STATS.seen[q.id]));
-    const seen = shuffle(BANK.questions.filter((q) => SOLO_STATS.seen[q.id]));
+    const selCats = getSelectedCategoriesArray();
+    const filterAll = selCats.includes("all");
+    const diff = ($("cfgDifficulty") && $("cfgDifficulty").value) || "all";
+    let pool = BANK.questions.filter((q) => {
+      if (!filterAll && !selCats.includes(q.category)) return false;
+      if (diff !== "all" && q.difficulty !== diff) return false;
+      return true;
+    });
+    if (pool.length === 0) pool = BANK.questions;
+    const unseen = shuffle(pool.filter((q) => !SOLO_STATS.seen[q.id]));
+    const seen = shuffle(pool.filter((q) => SOLO_STATS.seen[q.id]));
     SOLO = {
       mode: "quick",
-      queue: unseen.concat(seen).slice(0, 15),
+      queue: unseen.concat(seen).slice(0, Math.min(15, pool.length)),
       index: 0,
       correct: 0,
       streak: 0,
