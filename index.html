@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="Trivial Online">
   <meta name="format-detection" content="telephone=no">
   <title>Trivial Online · 600 preguntas</title>
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script src="./vendor/paho-mqtt.min.js" defer></script>
-  <script src="./app.js?v=2" defer></script>
+  <script src="./app.js?v=3" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -40,15 +40,15 @@
       <section id="viewHome" class="view">
         <div class="bank-selector" id="bankSelector" role="tablist" aria-label="Banco de preguntas">
           <button type="button" class="bank-btn active" data-bank="onenote">
-            <span class="bank-title">📘 Mis Apuntes</span>
+            <span class="bank-title">🌍 Cultura General</span>
             <span class="bank-meta">600 preguntas</span>
           </button>
           <button type="button" class="bank-btn" data-bank="onenote_science">
-            <span class="bank-title">🔬 +600 Ciencia</span>
+            <span class="bank-title">🔬 Cultura + Ciencia</span>
             <span class="bank-meta">1.200 preguntas</span>
           </button>
           <button type="button" class="bank-btn" data-bank="electrical">
-            <span class="bank-title">⚡ Trabajo · Eléctrica</span>
+            <span class="bank-title">⚡ Electricidad</span>
             <span class="bank-meta">360 preguntas</span>
           </button>
         </div>
@@ -103,12 +103,6 @@
                 </select>
               </div>
               <div class="field">
-                <label for="cfgCategory">Categoría</label>
-                <select id="cfgCategory">
-                  <option value="all">Todas (600)</option>
-                </select>
-              </div>
-              <div class="field">
                 <label for="cfgDifficulty">Dificultad</label>
                 <select id="cfgDifficulty">
                   <option value="all">Todas</option>
@@ -116,6 +110,10 @@
                   <option value="media">Media</option>
                   <option value="dificil">Difícil</option>
                 </select>
+              </div>
+              <div class="field full-width">
+                <label>Temas / Categorías <span class="muted" id="cfgCatHint">(Todas)</span></label>
+                <div class="cat-chips" id="cfgCategoriesChips"></div>
               </div>
             </div>
 
