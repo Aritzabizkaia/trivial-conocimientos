@@ -5,8 +5,8 @@ Juego web estático de preguntas tipo Trivial con **3 bancos seleccionables** (s
 **Enlace público:** https://aritzabizkaia.github.io/trivial-conocimientos/
 
 ## 3 bancos de preguntas
-- **🌍 Cultura General (600 preguntas):** 6 categorías (Astronomía, Biología/Cuerpo/Nutrición, Ciencia, Tierra/Geografía, Historia/Arte/Religiones y Sociedad/Mente/Lenguaje).
-- **🔬 Cultura + Ciencia (1.200 preguntas):** añade 600 preguntas adicionales de divulgación científica (astrofísica, física, química, tecnología, genética, medicina, geología, clima, historia de la ciencia y matemáticas/cognición).
+- **🌍 Cultura General (780 preguntas):** 7 categorías (Astronomía, Biología/Cuerpo/Nutrición, Ciencia, Tierra/Geografía, Historia/Arte/Religiones, Sociedad/Mente/Lenguaje y **🗺️ Capitales del Mundo** con 180 países).
+- **🔬 Cultura + Ciencia (1.380 preguntas):** añade 600 preguntas adicionales de divulgación científica (astrofísica, física, química, tecnología, genética, medicina, geología, clima, historia de la ciencia y matemáticas/cognición).
 - **⚡ Electricidad y Subestaciones (360 preguntas):** 6 categorías técnicas sobre relés y funciones ANSI, subestaciones y aparamenta, transformadores/TI/TT, bobinas/condensadores/circuitos, redes/faltas/puesta a tierra y ensayos/IEC 61850/seguridad.
 
 ## Modos de juego
