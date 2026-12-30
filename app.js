@@ -6,8 +6,8 @@
   const BANK_KEY = "trivial_online_bank_v1";
   const VALID_BANKS = ["onenote", "onenote_science", "electrical"];
   const BANK_LABELS = {
-    onenote: "🌍 Cultura General (600)",
-    onenote_science: "🔬 Cultura + Ciencia (1.200)",
+    onenote: "🌍 Cultura General (780)",
+    onenote_science: "🔬 Cultura + Ciencia (1.380)",
     electrical: "⚡ Electricidad y Subestaciones (360)",
   };
   const TOPIC_PREFIX = "aritzabizkaia/trivial-v1/";
@@ -266,17 +266,34 @@
     };
   }
 
+  function appendCategoryBank(base, extra) {
+    return {
+      meta: {
+        ...base.meta,
+        total: base.questions.length + extra.questions.length,
+      },
+      categories: [...base.categories, ...extra.categories],
+      topics: [...base.topics, ...extra.topics],
+      questions: [...base.questions, ...extra.questions],
+    };
+  }
+
   async function ensureBankLoaded(bankId = ACTIVE_BANK) {
     const id = VALID_BANKS.includes(bankId) ? bankId : "onenote";
     if (!BANK_CACHE[id]) {
       if (id === "onenote") {
-        BANK_CACHE[id] = await fetchJsonCached("./questions.json");
+        const [base, caps] = await Promise.all([
+          fetchJsonCached("./questions.json"),
+          fetchJsonCached("./questions_capitals.json"),
+        ]);
+        BANK_CACHE[id] = appendCategoryBank(base, caps);
       } else if (id === "onenote_science") {
-        const [base, extra] = await Promise.all([
+        const [base, extra, caps] = await Promise.all([
           fetchJsonCached("./questions.json"),
           fetchJsonCached("./questions_science_extra.json"),
+          fetchJsonCached("./questions_capitals.json"),
         ]);
-        BANK_CACHE[id] = mergeOneNoteScience(base, extra);
+        BANK_CACHE[id] = appendCategoryBank(mergeOneNoteScience(base, extra), caps);
       } else {
         BANK_CACHE[id] = await fetchJsonCached("./questions_electrical.json");
       }
@@ -1084,7 +1101,7 @@
       ROOM.mode === "turns" ? "🧀 Por turnos · Quesitos" : "⚡ Simultáneo · Kahoot";
     const bankTag = BANK_LABELS[(ROOM.settings && ROOM.settings.bank) || ACTIVE_BANK] || "Cultura General";
     if (ROOM.mode === "turns") {
-      $("lobbySettingsSummary").textContent = `${bankTag} · 6 quesitos · 2 aciertos por categoría`;
+      $("lobbySettingsSummary").textContent = `${bankTag} · ${BANK.categories.length} quesitos · 2 aciertos por categoría`;
     } else {
       const catFilter = (ROOM.settings.categories && ROOM.settings.categories.length)
         ? ROOM.settings.categories
@@ -1427,7 +1444,7 @@
         const qCount = BANK.categories.filter((c) => p.quesitos[c.id]).length;
         const sub =
           ROOM.mode === "turns"
-            ? `${qCount}/6 quesitos · ${p.correct}/${p.answered} aciertos`
+            ? `${qCount}/${BANK.categories.length} quesitos · ${p.correct}/${p.answered} aciertos`
             : `${p.correct}/${p.answered} aciertos · racha máx. ${p.bestStreak}`;
         return `
           <div class="podium-row ${idx === 0 ? "first" : ""}">
@@ -1692,7 +1709,7 @@
     const total = SOLO.mode === "quesitos" ? SOLO.answered : SOLO.queue.length;
     const pct = total > 0 ? Math.round((SOLO.correct / total) * 100) : 0;
     $("resultsBadge").textContent = SOLO.mode === "quesitos" ? "🧀 Quesitos · Modo solo" : "⚡ Partida rápida · Modo solo";
-    $("resultsTitle").textContent = SOLO.mode === "quesitos" ? "¡Has completado los 6 quesitos!" : `Resultado: ${SOLO.correct}/${total} (${pct}%)`;
+    $("resultsTitle").textContent = SOLO.mode === "quesitos" ? `¡Has completado los ${BANK.categories.length} quesitos!` : `Resultado: ${SOLO.correct}/${total} (${pct}%)`;
     $("resultsPodium").innerHTML = `
       <div class="podium-row first">
         <div class="podium-left">
